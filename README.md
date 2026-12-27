@@ -4,7 +4,7 @@ Aplicación web para consultar ubicaciones de almacén en tiempo real conectada 
 
 Aplicación web diseñada para consultar y filtrar el inventario de un almacén en tiempo real, conectada directamente a una base de datos en **Google Sheets** mediante **Google Apps Script**.
 
-🔗 **[Probar la aplicación en vivo aquí](https://google.com)**
+🔗 **[Probar la aplicación en vivo aquí](https://script.google.com/macros/s/AKfycbzGiks_pZrnJBVTFW5x5XQx9Bw_jLlGPoSguxJMC5qOTOfeCb5CtNHBjG99P0YHjNUx/exec)**
 
 ---
 
