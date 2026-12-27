@@ -1,0 +1,317 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+
+  <style>
+    body {
+      font-family: 'Trebuchet MS', sans-serif;
+      margin: 25px;
+      background:  #263445;
+      color: #243247;
+    }
+
+    /* ENCABEZADO: LOGOTIPO Y TITULOS */
+    .encabezado {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .logo {
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    .logo img {
+      display: block;
+      max-width: 220px;
+      max-height: 120px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .titulos {
+      flex: 1;
+    }
+
+    .titulos h1 {
+      color:  #ffffff;
+      margin: 0 0 8px 0;
+      font-size: 28px;
+    }
+
+    .titulos p {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px;
+      margin: 8px 0;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      font-size: 16px;
+      font-family: inherit;
+    }
+
+    button {
+      padding: 11px 18px;
+      margin: 5px 4px 5px 0;
+      border: 0;
+      border-radius: 6px;
+      background: #174a7e;
+      color: white;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #10375f;
+    }
+
+    #estado {
+      margin: 12px 0;
+    }
+
+    .tabla {
+      overflow-x: auto;
+      background: white;
+      margin-top: 15px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 9px;
+      text-align: left;
+    }
+
+    th {
+      background: #174a7e;
+      color: white;
+    }
+
+    tr:nth-child(even) {
+      background: #edf3f8;
+    }
+
+    /* AJUSTE PARA PANTALLAS PEQUEÑAS */
+    @media (max-width: 600px) {
+      body {
+        margin: 12px;
+      }
+
+      .encabezado {
+        gap: 12px;
+      }
+
+      .logo img {
+        max-width: 100px;
+        max-height: 90px;
+      }
+
+      .titulos h1 {
+        font-size: 21px;
+      }
+
+      .titulos p {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- LOGOTIPO Y TITULOS A LA MISMA ALTURA -->
+  <div class="encabezado">
+
+    <div class="logo">
+      <img
+        src="https://drive.google.com/thumbnail?id=1MFOiTYpgRFJJ16Slck9lZTivCoKWPCbk&sz=w1000"
+        alt="Logotipo del almacén"
+      >
+    </div>
+
+    <div class="titulos">
+      <h1>Buscador de 28 de octubre de 2026</h1>
+      <p>.</p>
+    </div>
+
+  </div>
+
+  <!-- BUSQUEDA INDIVIDUAL -->
+  <input
+    id="busqueda"
+    placeholder="Escribe el codigo :)"
+    oninput="buscar()"
+  >
+
+  <!-- BUSQUEDA POR LOTES -->
+  <input
+    id="lote"
+    placeholder="Pega varios códigos UwU"
+  >
+
+  <button onclick="buscarLote()">Buscar varios códigos</button>
+  <button onclick="limpiar()">Limpiar</button>
+  <button onclick="exportar()">Exportar resultados al exccels</button>
+
+  <!-- ESTADO DEL INVENTARIO -->
+  <div id="estado">Cargando inventario...</div>
+
+  <!-- TABLA DE RESULTADOS -->
+  <div class="tabla">
+    <table>
+      <thead id="encabezados"></thead>
+      <tbody id="resultados"></tbody>
+    </table>
+  </div>
+
+<script>
+  let productos = [];
+  let encabezados = [];
+  let visibles = [];
+
+  google.script.run
+    .withSuccessHandler(function(datos) {
+      encabezados = datos.encabezados;
+      productos = datos.productos;
+
+      dibujarEncabezados();
+      mostrar(productos);
+
+      document.getElementById('estado').textContent =
+        'Inventario cargado: ' + productos.length + ' productos';
+    })
+    .withFailureHandler(function(error) {
+      document.getElementById('estado').textContent =
+        'Error al cargar: ' + error.message;
+    })
+    .obtenerInventario();
+
+  function dibujarEncabezados() {
+    document.getElementById('encabezados').innerHTML =
+      '<tr>' + encabezados.map(h =>
+        '<th>' + escapar(h) + '</th>'
+      ).join('') + '</tr>';
+  }
+
+  function buscar() {
+    const q = document.getElementById('busqueda').value
+      .trim().toLowerCase();
+
+    const encontrados = !q ? productos : productos.filter(fila =>
+      fila.some(celda =>
+        String(celda).toLowerCase().includes(q)
+      )
+    );
+
+    mostrar(encontrados);
+  }
+
+  function buscarLote() {
+    const codigos = document.getElementById('lote').value
+      .split(/[\n,;\t]+/)
+      .map(x => x.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (!codigos.length) {
+      buscar();
+      return;
+    }
+
+    const indice = encabezados.findIndex(h =>
+      /id|codigo|código|sku|producto/i.test(h)
+    );
+
+    if (indice < 0) {
+      document.getElementById('estado').textContent =
+        'No encontré una columna de código. Revisa el encabezado de tu Excel.';
+      return;
+    }
+
+    const conjunto = new Set(codigos);
+
+    mostrar(productos.filter(fila =>
+      conjunto.has(String(fila[indice]).trim().toLowerCase())
+    ));
+  }
+
+  function mostrar(filas) {
+    visibles = filas;
+
+    const limite = filas.slice(0, 500);
+
+    document.getElementById('resultados').innerHTML =
+      limite.map(fila =>
+        '<tr>' + fila.map(celda =>
+          '<td>' + escapar(celda) + '</td>'
+        ).join('') + '</tr>'
+      ).join('');
+
+    document.getElementById('estado').textContent =
+      'Resultados: ' + filas.length +
+      (filas.length > 500
+        ? ' (se muestran los primeros 500)'
+        : '');
+  }
+
+  function limpiar() {
+    document.getElementById('busqueda').value = '';
+    document.getElementById('lote').value = '';
+    mostrar(productos);
+  }
+
+  function escapar(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[c]);
+  }
+
+  function exportar() {
+    if (!visibles.length) {
+      alert('No hay resultados para exportar.');
+      return;
+    }
+
+    const filas = [encabezados, ...visibles];
+
+    const csv = '\uFEFF' + filas.map(fila =>
+      fila.map(celda =>
+        '"' + String(celda ?? '').replace(/"/g, '""') + '"'
+      ).join(',')
+    ).join('\r\n');
+
+    const archivo = new Blob([csv], {
+      type: 'text/csv;charset=utf-8;'
+    });
+
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(archivo);
+    enlace.download = 'Resultados_Buscador.csv';
+    enlace.click();
+
+    URL.revokeObjectURL(enlace.href);
+  }
+</script>
+
+</body>
+</html>
